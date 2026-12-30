@@ -1,131 +1,120 @@
 # AWS Route 53 Clone
 
-A functional full-stack clone of the **AWS Route 53 Management Console** built with **Next.js (App Router, TypeScript)**, **FastAPI**, and **SQLite**.
+A full-stack AWS Route 53 Management Console clone built with **Next.js 15, TypeScript, FastAPI, and SQLite**.
 
-[aws-route53-clone-xi.vercel.app](https://aws-route53-clone-xi.vercel.app/)
+**Live Demo:** https://aws-route53-clone-xi.vercel.app/
 
-> **Scope Note:** This application recreates the AWS Route 53 user experience, navigation, and persistent Hosted Zone / DNS Record workflows. No actual AWS API calls (`boto3`) or live DNS resolution queries are executed.
+> This project simulates the AWS Route 53 interface and workflows. It does not make real AWS API calls or perform live DNS resolution.
 
----
+## 1. Features
 
-## 1. Project Overview
-
-- **Mocked AWS Console Authentication:** IAM User and Root User sign-in backed by PBKDF2-HMAC-SHA256 password verification, persistent SQLite sessions, `HttpOnly` cookies, and server-side logout revocation.
-- **Hosted Zones Management:** Create (`Public` or `Private` with mocked VPC association), view, search, filter, sort, paginate, edit description/VPC, and cascade-delete Hosted Zones (auto-provisioning 4 simulated `*.awsdns-*` nameservers and an apex `NS` record on creation).
-- **DNS Records Management (All 9 Types):** Full CRUD with type-aware structured form controls and backend validation for **`A`**, **`AAAA`**, **`CNAME`**, **`TXT`**, **`MX`**, **`NS`**, **`PTR`**, **`SRV`**, and **`CAA`**, including FQDN normalization, apex `CNAME` conflict prevention, duplicate RRSet checks, search across names/types/values, type filter chips, and pagination.
-- **Route 53 Dashboard & Domain Lookup:** Live SQLite resource summary (`Hosted zones`, `DNS record sets`, `Traffic policies`, `Health checks`), quick `Register domain -> Check` availability lookup, and audit-log **Notifications** table.
-- **Simulated Console Sections:** SQLite-backed software simulations for **Health Checks** (HTTP/HTTPS/TCP monitors + status toggle) and **Traffic Policies** (versioned JSON documents), live seeded VPC list + endpoint placeholder on **Resolver**, and AWS empty-state placeholder on **Profiles**.
-- **Bonus Capabilities:**
-  - **Export Hosted Zone:** Download any Hosted Zone and its records as structured **JSON** or a standard **BIND `.zone`** file.
-  - **Import from BIND Zone Files:** Upload or paste BIND zone records with dry-run syntax/DNS validation, line-numbered error reporting, conflict strategy (`skip` / `overwrite`), and a pre-commit preview table.
-  - **Bulk DNS Record Operations:** Multi-row selection for **Bulk Edit TTL** (with pre-apply TTL preview) and **Bulk Delete** (with record preview, protected apex `NS` guard, and `"delete"` confirmation).
-  - **Dark Mode:** Light/Dark AWS Console theme toggle persisted in `localStorage`.
-  - **Quick Search Shortcut:** `Alt+S` focuses the global topbar search bar; `Esc` closes modals/drawers/menus.
-
----
+- **Authentication:** Mock IAM and Root login with PBKDF2 password hashing, SQLite sessions, secure HttpOnly cookies, and logout revocation.
+- **Hosted Zones:** Create, view, search, filter, sort, edit, paginate, and delete Public/Private zones with simulated VPC associations and automatic NS records.
+- **DNS Records:** Full CRUD for all 9 types: `A`, `AAAA`, `CNAME`, `TXT`, `MX`, `NS`, `PTR`, `SRV`, and `CAA`, with validation and duplicate/conflict checks.
+- **Dashboard:** Resource statistics, domain availability lookup, and audit notifications.
+- **Health Checks:** Simulated HTTP, HTTPS, and TCP monitoring.
+- **Traffic Policies:** Versioned JSON routing policies.
+- **Resolver & Profiles:** Simulated VPC listing and AWS-style placeholder pages.
+- **Import/Export:** Export zones as JSON or BIND files; import BIND files with validation and preview.
+- **Bulk Operations:** Update TTL or delete multiple DNS records.
+- **UI:** Persistent Dark Mode, global search (`Alt+S`), and Escape-key modal handling.
 
 ## 2. Technology Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15 (App Router), React 19, TypeScript (`strict: true`), Tailwind CSS v4, TanStack Query, Zod, Lucide Icons, Vitest + Testing Library |
-| Backend | Python 3.12+ / 3.13, FastAPI, SQLAlchemy 2.x (`Mapped[]`), Pydantic v2, Alembic, Ruff, Mypy, Pytest + HTTPX |
-| Database | SQLite 3 (`PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGMA busy_timeout = 5000`) |
+| Frontend | Next.js 15, React 19, TypeScript, Tailwind CSS v4 |
+| State & Validation | TanStack Query, Zod |
+| Backend | Python 3.12+, FastAPI, SQLAlchemy 2.x, Pydantic v2 |
+| Database | SQLite 3, WAL, Foreign Keys |
+| Migrations | Alembic |
+| Testing | Vitest, Testing Library, Pytest, HTTPX |
+| Code Quality | Ruff, Mypy |
 
----
-
-## 3. Architecture Overview
+## 3. Architecture
 
 ```text
-Browser (Next.js App Router)
-   │  Same-origin /api/v1/* requests + HttpOnly cookie (r53_session)
-   ▼
-Next.js Rewrite Proxy (BACKEND_INTERNAL_URL)
-   │  HTTP forwarding
-   ▼
-FastAPI (/api/v1/*)
-   ├── Endpoints (thin HTTP/Pydantic boundary)
-   ├── Services (AuthService, HostedZoneService, DnsRecordService, dns_validator)
-   └── SQLAlchemy 2.x + Alembic ──▶ SQLite DB (WAL + Foreign Keys ON)
+Browser (Next.js)
+       |
+       | /api/v1/* + HttpOnly Cookie
+       ▼
+Next.js Rewrite Proxy
+       |
+       ▼
+FastAPI Backend
+       |
+       ├── API Endpoints
+       ├── Authentication & Services
+       ├── DNS Validation
+       └── SQLAlchemy + Alembic
+                 |
+                 ▼
+             SQLite DB
 ```
 
-Detailed architecture documents:
-- [Requirements Traceability](docs/requirements-traceability.md)
-- [System Architecture & Design System](docs/architecture.md)
-- [Database Schema](docs/database-schema.md)
-- [API Documentation](docs/api-documentation.md)
-- [Implementation Plan](docs/implementation-plan.md)
-
----
+Architecture documentation:
+- `docs/architecture.md`
+- `docs/database-schema.md`
+- `docs/api-documentation.md`
+- `docs/requirements-traceability.md`
+- `docs/implementation-plan.md`
 
 ## 4. Project Structure
 
 ```text
 route53-clone/
 ├── frontend/
-│   ├── src/
-│   │   ├── app/
-│   │   │   ├── login/                   # AWS-style Sign-In page
-│   │   │   └── (console)/               # Protected Console Shell routes
-│   │   │       ├── dashboard/           # Route 53 Dashboard, domain check & audit notifications
-│   │   │       ├── hosted-zones/        # Hosted Zones list, [zoneId] records & create-record page
-│   │   │       ├── traffic-policies/    # SQLite-backed Traffic Policies (JSON + versioning)
-│   │   │       ├── health-checks/       # SQLite-backed simulated Health Checks
-│   │   │       ├── resolver/            # Live seeded VPCs + Coming Soon endpoints
-│   │   │       └── profiles/            # Coming Soon AWS empty-state table
-│   │   ├── components/
-│   │   │   ├── layout/                  # AwsTopNav, Route53Sidebar, ConsoleShell, Breadcrumbs
-│   │   │   ├── hosted-zones/            # HostedZonesTable, Create/Edit/Delete Zone modals
-│   │   │   ├── dns-records/             # ZoneSummaryCard, RecordsTable, RecordFormDrawer, DeleteRecordModal
-│   │   │   └── ui/                      # Button, Input, Select, DataTable, FilterBar, Pagination, Modal, Drawer, Flashbar
-│   │   ├── features/                    # AuthProvider, LoginForm, TanStack Query hooks, Zod/type validators
-│   │   ├── hooks/                       # useFlashbar
-│   │   ├── lib/                         # apiClient, formatters, cn
-│   │   └── types/                       # Strict TypeScript API & domain types
+│   ├── src/app/
+│   │   ├── login/
+│   │   └── (console)/
+│   │       ├── dashboard/
+│   │       ├── hosted-zones/
+│   │       ├── traffic-policies/
+│   │       ├── health-checks/
+│   │       ├── resolver/
+│   │       └── profiles/
+│   ├── src/components/
+│   ├── src/features/
+│   ├── src/hooks/
 │   └── package.json
 ├── backend/
 │   ├── app/
-│   │   ├── api/v1/endpoints/            # health, auth, audit_logs, hosted_zones, dns_records, health_checks, traffic_policies
-│   │   ├── core/                        # config, security, exceptions
-│   │   ├── db/                          # base, session (SQLite PRAGMAs), seed
-│   │   ├── models/                      # SQLAlchemy 2.x models
-│   │   ├── schemas/                     # Pydantic v2 schemas
-│   │   ├── services/                    # Business logic & DNS type validators
-│   │   └── main.py
-│   ├── alembic/                         # Database migrations
-│   ├── tests/                           # Pytest unit & integration suites
+│   │   ├── api/v1/endpoints/
+│   │   ├── core/
+│   │   ├── db/
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   └── services/
+│   ├── alembic/
+│   ├── tests/
 │   └── pyproject.toml
-├── docs/                                # Architecture, schema, API, and traceability docs
-├── scripts/                             # dev.ps1, seed.py
+├── docs/
+├── scripts/
 ├── AGENTS.md
 ├── .env.example
 └── docker-compose.yml
 ```
 
----
+## 5. Local Setup
 
-## 5. Local Setup Instructions
+**Requirements:** Python 3.12+ and Node.js 20+.
 
-### Prerequisites
-- Python 3.12+ (verified on Python 3.13)
-- Node.js 20+ / 22+ / 24+ and npm
-
-### Backend (FastAPI + SQLite)
+### Backend
 
 ```powershell
 cd backend
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1    # macOS/Linux: source .venv/bin/activate
+.\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 alembic upgrade head
 python ..\scripts\seed.py
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-- FastAPI Swagger UI: `http://127.0.0.1:8000/docs`
-- Health Check: `http://127.0.0.1:8000/api/v1/health`
+- API Docs: `http://127.0.0.1:8000/docs`
+- Health: `http://127.0.0.1:8000/api/v1/health`
 
-### Frontend (Next.js)
+### Frontend
 
 ```powershell
 cd frontend
@@ -133,101 +122,92 @@ npm install
 npm run dev
 ```
 
-- Web Console: `http://127.0.0.1:3000`
-- Or run both together on Windows: `.\scripts\dev.ps1`
+Open `http://127.0.0.1:3000`.
 
----
+Alternatively, run both services using:
+
+```powershell
+.\scripts\dev.ps1
+```
 
 ## 6. Environment Variables
 
-See [.env.example](.env.example) for the full template:
+Configure these in `.env`:
 
-| Variable | Default | Description |
-|---|---|---|
-| `DATABASE_URL` | `sqlite:///./data/route53.db` | SQLite file path (use absolute path on mounted volume in production) |
-| `SESSION_SECRET_KEY` | `dev-secret-change-in-production` | Secret key for session configuration |
-| `SESSION_COOKIE_NAME` | `r53_session` | `HttpOnly` session cookie name |
-| `SESSION_COOKIE_SECURE` | `false` | Set `true` over HTTPS in production |
-| `SESSION_TTL_HOURS` | `168` | Session lifetime (default 7 days) |
-| `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Allowed frontend origins |
-| `SEED_DEMO_DATA` | `true` | Auto-seeds demo account, VPCs, and sample zones if empty |
-| `DEMO_ACCOUNT_ID` | `123456789012` | Mocked 12-digit AWS account ID |
-| `DEMO_ACCOUNT_ALIAS` | `acme-prod-dns` | Mocked AWS account alias |
-| `DEMO_IAM_PASSWORD` | `Route53DemoUser!` | Demo IAM user password |
-| `DEMO_ROOT_PASSWORD` | `Route53DemoRoot!` | Demo Root user password |
-| `NEXT_PUBLIC_API_BASE` | `/api/v1` | Browser API base path |
-| `BACKEND_INTERNAL_URL` | `http://127.0.0.1:8000` | Next.js rewrite destination for `/api/v1/*` |
+| Variable | Default |
+|---|---|
+| `DATABASE_URL` | `sqlite:///./data/route53.db` |
+| `SESSION_SECRET_KEY` | `dev-secret-change-in-production` |
+| `SESSION_COOKIE_NAME` | `r53_session` |
+| `SESSION_COOKIE_SECURE` | `false` |
+| `SESSION_TTL_HOURS` | `168` |
+| `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` |
+| `SEED_DEMO_DATA` | `true` |
+| `DEMO_ACCOUNT_ID` | `123456789012` |
+| `DEMO_ACCOUNT_ALIAS` | `acme-prod-dns` |
+| `DEMO_IAM_PASSWORD` | `Route53DemoUser!` |
+| `DEMO_ROOT_PASSWORD` | `Route53DemoRoot!` |
+| `NEXT_PUBLIC_API_BASE` | `/api/v1` |
+| `BACKEND_INTERNAL_URL` | `http://127.0.0.1:8000` |
 
----
+See `.env.example` for the complete configuration.
 
 ## 7. Database Schema
 
-SQLite enforces `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, and `PRAGMA busy_timeout = 5000` on every connection.
+SQLite uses Foreign Keys, WAL mode, and a 5000ms busy timeout.
 
-- `aws_accounts`: Mocked AWS account metadata (`id`, `account_alias`, `organization_id`, `billing_plan`, `created_at`).
-- `iam_users`: Mocked IAM User & Root principals (`id`, `account_id`, `username`, `email`, `principal_type`, `arn`, `password_hash`, `is_active`).
-- `user_sessions`: Persistent SQLite sessions (`id`, `token_hash`, `user_id`, `expires_at`, `revoked_at`, `created_at`, `last_seen_at`).
-- `mock_vpcs`: Mocked VPCs for Private Hosted Zones (`id`, `account_id`, `region`, `name`, `cidr_block`).
-- `hosted_zones`: Hosted Zones (`id` `Z...`, `account_id`, `domain_name`, `zone_type`, `comment`, `vpc_id`, `vpc_region`, `name_servers_json`, `caller_reference`, `created_at`, `updated_at`).
-- `dns_records`: DNS RRSets (`id`, `hosted_zone_id` FK `ON DELETE CASCADE`, `name`, `record_type`, `ttl`, `routing_policy`, `is_system_default`, `created_at`, `updated_at`).
-- `dns_record_values`: Normalized JSON-exported record target values (`id`, `record_id` FK `ON DELETE CASCADE`, `value`, `sort_order`).
-- `audit_logs`: Audit log for auth, zone, and record mutations.
+Main tables:
 
----
+- `aws_accounts` – Mock AWS account information.
+- `iam_users` – IAM and Root users.
+- `user_sessions` – Persistent authentication sessions.
+- `mock_vpcs` – Simulated VPC associations.
+- `hosted_zones` – Hosted Zone information.
+- `dns_records` – DNS record sets.
+- `dns_record_values` – Record values.
+- `audit_logs` – Authentication and resource activity.
 
-## 8. API Endpoint Overview
+## 8. API Overview
 
-| Method & Path | Auth | Description |
+All endpoints use `/api/v1`.
+
+| Resource | Main Operations |
+|---|---|
+| Health | `GET /health` |
+| Authentication | `GET /auth/mock-context`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` |
+| Hosted Zones | `GET`, `POST`, `PATCH`, `DELETE /hosted-zones` |
+| Zone Export | `GET /hosted-zones/{zone_id}/export` |
+| BIND Import | `POST /hosted-zones/{zone_id}/import-bind` |
+| DNS Records | CRUD under `/hosted-zones/{zone_id}/records` |
+| Bulk DNS | `POST /records/bulk-ttl`, `POST /records/bulk-delete` |
+| Audit Logs | `GET /audit-logs` |
+| Health Checks | CRUD `/health-checks` |
+| Traffic Policies | CRUD `/traffic-policies` |
+
+Protected endpoints require authentication. Hosted Zone and DNS operations include validation, pagination, and access controls.
+
+## 9. Authentication & Demo Login
+
+Authentication uses PBKDF2-HMAC-SHA256 password verification and SHA-256 hashed session tokens stored in SQLite.
+
+- Sessions use `HttpOnly`, `SameSite=Lax` cookies.
+- Tokens are never stored in `localStorage`.
+- Middleware protects console routes.
+- Expired sessions trigger login redirects.
+
+**Demo Credentials**
+
+| User | Username / Email | Password |
 |---|---|---|
-| `GET /api/v1/health` | Public | Database readiness & SQLite FK status |
-| `GET /api/v1/auth/mock-context` | Public | Demo sandbox account & credential hints |
-| `POST /api/v1/auth/login` | Public | Verify credentials, persist SQLite session, set `HttpOnly` cookie |
-| `POST /api/v1/auth/logout` | Required | Revoke SQLite session and clear cookie |
-| `GET /api/v1/auth/me` | Required | Current IAM/Root user, mocked AWS account, and VPC list |
-| `GET /api/v1/hosted-zones` | Required | Paginated Hosted Zones (`search`, `zone_type`, `sort_by`, `sort_order`) |
-| `POST /api/v1/hosted-zones` | Required | Create Hosted Zone + auto-provision 4 NS & apex `NS` record |
-| `GET /api/v1/hosted-zones/{zone_id}` | Required | Get Hosted Zone details (`403` cross-account, `404` missing) |
-| `PATCH /api/v1/hosted-zones/{zone_id}` | Required | Update comment or Private VPC association |
-| `DELETE /api/v1/hosted-zones/{zone_id}` | Required | Delete Hosted Zone & cascade child DNS records |
-| `GET /api/v1/hosted-zones/{zone_id}/export` | Required | Export Hosted Zone (`format=json` or `format=bind`) |
-| `POST /api/v1/hosted-zones/{zone_id}/import-bind` | Required | Validate/preview (`dry_run=true`) or commit BIND zone import |
-| `GET /api/v1/hosted-zones/{zone_id}/records` | Required | Paginated DNS Records (`search`, `record_type`, `sort_by`, `sort_order`) |
-| `POST /api/v1/hosted-zones/{zone_id}/records` | Required | Create DNS Record with type-aware validation & apex CNAME checks |
-| `GET /api/v1/hosted-zones/{zone_id}/records/{record_id}` | Required | Get single DNS Record |
-| `PATCH /api/v1/hosted-zones/{zone_id}/records/{record_id}` | Required | Update DNS Record name, TTL, or values |
-| `DELETE /api/v1/hosted-zones/{zone_id}/records/{record_id}` | Required | Delete DNS Record (`confirm_system_default=true` for apex NS) |
-| `POST /api/v1/hosted-zones/{zone_id}/records/bulk-ttl` | Required | Bulk update TTL for selected records |
-| `POST /api/v1/hosted-zones/{zone_id}/records/bulk-delete` | Required | Bulk delete selected records (with apex NS protection) |
-| `GET /api/v1/audit-logs` | Required | Paginated SQLite console activity logs (`search`, `page`, `page_size`) |
-| `GET / POST / PATCH / DELETE /api/v1/health-checks` | Required | Simulated endpoint health check monitors persisted in SQLite |
-| `GET / POST / PATCH / DELETE /api/v1/traffic-policies` | Required | Versioned JSON routing policy documents persisted in SQLite |
+| IAM | `dns-admin` | `Route53DemoUser!` |
+| Root | `root@acme-cloud.io` | `Route53DemoRoot!` |
 
----
+The login page also provides one-click demo credential filling.
 
-## 9. Authentication Details
+## 10. Testing
 
-- Login validates password hashes (PBKDF2-HMAC-SHA256) against SQLite `iam_users` and creates a SHA-256 hashed session token in `user_sessions`.
-- Browser requests send `r53_session` automatically as an `HttpOnly`, `SameSite=Lax` cookie through Next.js's same-origin `/api/v1/*` proxy. Tokens are **never** stored in `localStorage`.
-- `src/middleware.ts` protects console routes at the edge, while `AuthProvider` verifies session validity against `/api/v1/auth/me` and handles `401` expiry redirects.
+**Backend**
 
----
-
-## 10. Demo Login Credentials
-
-Configured via `.env` (defaults shown below):
-
-| Mode | Account ID / Alias | Username / Email | Password |
-|---|---|---|---|
-| **IAM User** | `acme-prod-dns` (or `123456789012`) | `dns-admin` | `Route53DemoUser!` |
-| **Root User** | *(not required)* | `root@acme-cloud.io` | `Route53DemoRoot!` |
-
-The `/login` page also includes 1-click **"Fill IAM (dns-admin)"** and **"Fill Root"** buttons backed by `GET /api/v1/auth/mock-context`.
-
----
-
-## 11. Testing & Code Quality Commands
-
-### Backend (`backend/`)
 ```powershell
 .\.venv\Scripts\pytest.exe -v
 .\.venv\Scripts\ruff.exe check .
@@ -235,34 +215,47 @@ The `/login` page also includes 1-click **"Fill IAM (dns-admin)"** and **"Fill R
 .\.venv\Scripts\mypy.exe app
 ```
 
-### Frontend (`frontend/`)
-```powershell
+**Frontend**
+
+```bash
 npm run typecheck
 npm run lint
 npm test
 npm run build
 ```
 
----
+## 11. Deployment
 
-## 12. Deployment Instructions
+**Important:** SQLite requires persistent storage. Serverless or ephemeral filesystems can erase database contents after restarts or redeployment.
 
-### Durable SQLite Storage Requirement
-> **CRITICAL:** Ephemeral container filesystems (such as standard serverless functions or unmounted container `/tmp`) **wipe SQLite data on redeploy or restart**. Production deployments **must** mount a persistent disk/volume to `/app/data` and point `DATABASE_URL=sqlite:////app/data/route53.db`.
+Use a persistent volume mounted at `/app/data`:
 
-### Option A: Docker Compose (Recommended Self-Hosted)
-`docker-compose.yml` configures a persistent Docker named volume (`sqlite_data:/app/data`) for FastAPI and runs Next.js standalone (`node server.js`) proxying `/api/v1/*` to `http://backend:8000`:
-
-```bash
-SESSION_SECRET_KEY="<generate-long-random-secret>" docker compose up --build -d
+```env
+DATABASE_URL=sqlite:////app/data/route53.db
+SESSION_SECRET_KEY=<secure-random-secret>
+SESSION_COOKIE_SECURE=true
 ```
 
-### Option B: Split Cloud Hosting (e.g., Vercel + Render / Railway / Fly.io)
-1. **Backend (Render / Railway / Fly.io):**
-   - Deploy `backend/Dockerfile` as a Web Service.
-   - Attach a **Persistent Disk / Volume** mounted at `/app/data`.
-   - Set env vars: `DATABASE_URL=sqlite:////app/data/route53.db`, `SESSION_SECRET_KEY`, `SESSION_COOKIE_SECURE=true` (when served behind HTTPS), `CORS_ORIGINS=https://<your-frontend-domain>`.
-2. **Frontend (Vercel or Docker):**
-   - Set Root Directory to `frontend`.
-   - Set `BACKEND_INTERNAL_URL=https://<your-backend-domain>` and `NEXT_PUBLIC_API_BASE=/api/v1`.
-   - If running `next build` with `output: "standalone"` outside Vercel, serve via `node .next/standalone/server.js`.
+### Option A: Docker Compose
+
+```bash
+SESSION_SECRET_KEY="<secure-random-secret>" docker compose up --build -d
+```
+
+The Docker setup uses persistent SQLite storage and connects Next.js to FastAPI.
+
+### Option B: Cloud Hosting
+
+- **Backend:** Deploy FastAPI on Render, Railway, or Fly.io with a persistent disk.
+- **Frontend:** Deploy Next.js on Vercel or Docker.
+- Configure `BACKEND_INTERNAL_URL`, `NEXT_PUBLIC_API_BASE`, CORS, and session environment variables.
+
+For standalone Next.js deployments, use:
+
+```bash
+node .next/standalone/server.js
+```
+
+---
+
+**Project Scope:** A persistent, full-stack AWS Route 53 console simulation with authentication, Hosted Zone management, DNS record operations, validation, and deployment support. No real AWS infrastructure is modified.

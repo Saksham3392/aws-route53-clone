@@ -2,7 +2,7 @@
 
 A functional full-stack clone of the **AWS Route 53 Management Console** built with **Next.js (App Router, TypeScript)**, **FastAPI**, and **SQLite**.
 
-aws-route53-clone-xi.vercel.app
+[aws-route53-clone-xi.vercel.app](https://aws-route53-clone-xi.vercel.app/)
 
 > **Scope Note:** This application recreates the AWS Route 53 user experience, navigation, and persistent Hosted Zone / DNS Record workflows. No actual AWS API calls (`boto3`) or live DNS resolution queries are executed.
 
